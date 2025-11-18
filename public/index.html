@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Лабораторна робота 4 - Список книг</title>
+    <script src="https://code.jquery.com/jquery-latest.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        h1 {
+            color: #333;
+        }
+        .header-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: white;
+            padding: 15px 20px;
+            border: 1px solid #ccc;
+            margin-bottom: 20px;
+        }
+        .user-info {
+            color: #666;
+            font-size: 14px;
+        }
+        .logout-btn {
+            background-color: #f44336;
+            padding: 8px 15px;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 3px;
+        }
+        .logout-btn:hover {
+            background-color: #da190b;
+        }
+        form {
+            background-color: white;
+            padding: 20px;
+            border: 1px solid #ccc;
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 5px;
+            margin-top: 5px;
+            border: 1px solid #ccc;
+        }
+        button {
+            margin-top: 15px;
+            padding: 10px 20px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        #bookList {
+            background-color: white;
+            padding: 20px;
+            border: 1px solid #ccc;
+        }
+        .book-item {
+            border-bottom: 1px solid #eee;
+            padding: 15px 0;
+        }
+        .book-item:last-child {
+            border-bottom: none;
+        }
+        .book-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #2196F3;
+        }
+        .book-detail {
+            margin: 5px 0;
+            color: #666;
+        }
+        .clear-btn {
+            background-color: #f44336;
+            margin-left: 10px;
+        }
+        .clear-btn:hover {
+            background-color: #da190b;
+        }
+    </style>
+</head>
+<body>
+    <div class="header-bar">
+        <div class="user-info">
+            Вітаємо, <span id="userEmail"></span>!
+        </div>
+        <button class="logout-btn" id="logoutBtn">Вийти</button>
+    </div>
+
+    <h1>Бібліотека книг</h1>
+    
+    <form id="bookForm">
+        <h2>Додати нову книгу</h2>
+        
+        <label for="title">Назва книги:</label>
+        <input type="text" id="title" required>
+        
+        <label for="author">Автор:</label>
+        <input type="text" id="author" required>
+        
+        <label for="year">Рік видання:</label>
+        <input type="number" id="year" required>
+        
+        <label for="genre">Жанр:</label>
+        <input type="text" id="genre" required>
+        
+        <label for="pages">Кількість сторінок:</label>
+        <input type="number" id="pages" required>
+        
+        <label for="description">Опис:</label>
+        <textarea id="description" rows="3"></textarea>
+        
+        <button type="submit">Додати книгу</button>
+        <button type="button" class="clear-btn" id="clearStorage">Очистити всі дані</button>
+    </form>
+    
+    <div id="bookList">
+        <h2>Список книг</h2>
+        <div id="booksContainer"></div>
+    </div>
+
+    <script>
+    $(function () {
+        // Check authentication
+        const authCredentials = sessionStorage.getItem('authCredentials');
+        const userEmail = sessionStorage.getItem('userEmail');
+        
+        if (!authCredentials || !userEmail) {
+            window.location.href = 'login.html';
+            return;
+        }
+        
+        $('#userEmail').text(userEmail);
+        
+        // Logout handler
+        $('#logoutBtn').on('click', function () {
+            sessionStorage.removeItem('authCredentials');
+            sessionStorage.removeItem('userEmail');
+            window.location.href = 'login.html';
+        });
+        
+        // Helper function to make authenticated requests
+        function authenticatedAjax(options) {
+            options.headers = options.headers || {};
+            options.headers['Authorization'] = 'Basic ' + authCredentials;
+            
+            return $.ajax(options).fail(function (xhr) {
+                if (xhr.status === 401) {
+                    alert('Сесія завершена. Будь ласка, увійдіть знову.');
+                    sessionStorage.removeItem('authCredentials');
+                    sessionStorage.removeItem('userEmail');
+                    window.location.href = 'login.html';
+                }
+            });
+        }
+        
+        loadBooks();
+
+        $('#bookForm').on('submit', function (e) {
+            e.preventDefault();
+
+            const book = {
+                title: $('#title').val().trim(),
+                author: $('#author').val().trim(),
+                year: Number($('#year').val()),
+                genre: $('#genre').val().trim(),
+                pages: Number($('#pages').val()),
+                description: $('#description').val().trim()
+            };
+
+            authenticatedAjax({
+                url: '/api/books',
+                method: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(book)
+            })
+            .done(function (saved) {
+                addBookToList(saved);
+                $('#bookForm')[0].reset();
+            })
+            .fail(function (xhr) {
+                if (xhr.status !== 401) {
+                    alert('Помилка збереження: ' + (xhr.responseJSON?.error || xhr.statusText));
+                }
+            });
+        });
+
+        $('#clearStorage').on('click', function () {
+            if (confirm('Ви впевнені, що хочете видалити всі книги?')) {
+                authenticatedAjax({ 
+                    url: '/api/books', 
+                    method: 'DELETE' 
+                })
+                .done(function () {
+                    $('#booksContainer').empty();
+                })
+                .fail(function (xhr) {
+                    if (xhr.status !== 401) {
+                        alert('Помилка видалення: ' + (xhr.responseJSON?.error || xhr.statusText));
+                    }
+                });
+            }
+        });
+
+        function loadBooks() {
+            authenticatedAjax({ url: '/api/books' })
+                .done(function (books) {
+                    $('#booksContainer').empty();
+                    books.forEach(addBookToList);
+                })
+                .fail(function (xhr) {
+                    if (xhr.status !== 401) {
+                        alert('Помилка завантаження: ' + (xhr.responseJSON?.error || xhr.statusText));
+                    }
+                });
+        }
+
+        function addBookToList(book) {
+            const bookElement = $('<div class="book-item"></div>');
+
+            bookElement.append('<div class="book-title">' + escapeHtml(book.title) + '</div>');
+            bookElement.append('<div class="book-detail"><strong>Автор:</strong> ' + escapeHtml(book.author) + '</div>');
+            bookElement.append('<div class="book-detail"><strong>Рік:</strong> ' + book.year + '</div>');
+            bookElement.append('<div class="book-detail"><strong>Жанр:</strong> ' + escapeHtml(book.genre) + '</div>');
+            bookElement.append('<div class="book-detail"><strong>Сторінок:</strong> ' + book.pages + '</div>');
+
+            if (book.description) {
+                bookElement.append('<div class="book-detail"><strong>Опис:</strong> ' + escapeHtml(book.description) + '</div>');
+            }
+
+            const delBtn = $('<button class="clear-btn">Видалити</button>');
+            delBtn.on('click', function () {
+                authenticatedAjax({ 
+                    url: '/api/books/' + book.id, 
+                    method: 'DELETE' 
+                })
+                .done(() => bookElement.remove())
+                .fail((xhr) => {
+                    if (xhr.status !== 401) {
+                        alert('Не вдалося видалити: ' + (xhr.responseJSON?.error || xhr.statusText));
+                    }
+                });
+            });
+            bookElement.append(delBtn);
+
+            $('#booksContainer').append(bookElement);
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, function (m) {
+                return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[m];
+            });
+        }
+    });
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вхід - Бібліотека книг</title>
+    <script src="https://code.jquery.com/jquery-latest.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 500px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        form {
+            background-color: white;
+            padding: 30px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+        label {
+            display: block;
+            margin-top: 15px;
+            font-weight: bold;
+            color: #333;
+        }
+        input {
+            width: 100%;
+            padding: 10px;
+            margin-top: 5px;
+            border: 1px solid #ccc;
+            border-radius: 3px;
+            box-sizing: border-box;
+            font-size: 14px;
+        }
+        button {
+            width: 100%;
+            margin-top: 20px;
+            padding: 12px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 3px;
+            font-size: 16px;
+            font-weight: bold;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        .message {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 3px;
+            text-align: center;
+            display: none;
+        }
+        .error {
+            background-color: #ffebee;
+            color: #c62828;
+            border: 1px solid #ef9a9a;
+        }
+        .success {
+            background-color: #e8f5e9;
+            color: #2e7d32;
+            border: 1px solid #a5d6a7;
+        }
+        .link-container {
+            text-align: center;
+            margin-top: 20px;
+        }
+        .link-container a {
+            color: #2196F3;
+            text-decoration: none;
+        }
+        .link-container a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <h1>Вхід</h1>
+    
+    <form id="loginForm">
+        <label for="email">Email:</label>
+        <input type="email" id="email" required>
+        
+        <label for="password">Пароль:</label>
+        <input type="password" id="password" required>
+        
+        <button type="submit">Увійти</button>
+        
+        <div id="message" class="message"></div>
+    </form>
+    
+    <div class="link-container">
+        <p>Ще не маєте акаунту? <a href="signup.html">Зареєструватися</a></p>
+    </div>
+
+    <script>
+    $(function () {
+        $('#loginForm').on('submit', function (e) {
+            e.preventDefault();
+            
+            const email = $('#email').val().trim();
+            const password = $('#password').val();
+            
+            if (!email || !password) {
+                showMessage('Будь ласка, заповніть всі поля', 'error');
+                return;
+            }
+            
+            // Disable submit button
+            $('button[type="submit"]').prop('disabled', true);
+            
+            $.ajax({
+                url: '/api/auth/login',
+                method: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({ email, password })
+            })
+            .done(function (response) {
+                showMessage('Вхід успішний! Перенаправлення...', 'success');
+                
+                // Store credentials in sessionStorage for Basic Auth
+                const credentials = btoa(email + ':' + password);
+                sessionStorage.setItem('authCredentials', credentials);
+                sessionStorage.setItem('userEmail', email);
+                
+                setTimeout(() => {
+                    window.location.href = 'index.html';
+                }, 1000);
+            })
+            .fail(function (xhr) {
+                const error = xhr.responseJSON?.error || 'Помилка входу';
+                showMessage(error, 'error');
+                $('button[type="submit"]').prop('disabled', false);
+            });
+        });
+        
+        function showMessage(text, type) {
+            const $message = $('#message');
+            $message.removeClass('error success').addClass(type);
+            $message.text(text);
+            $message.fadeIn();
+        }
+    });
+    </script>
+</body>
+</html>
